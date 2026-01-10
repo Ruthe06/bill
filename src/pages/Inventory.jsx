@@ -111,8 +111,8 @@ const Inventory = () => {
     const [selectedCategory, setSelectedCategory] = useState('All');
 
     const filteredProducts = products.filter(p => {
-        const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            p.batch.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesSearch = (p.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (p.batch || '').toLowerCase().includes(searchTerm.toLowerCase());
         const matchesCategory = selectedCategory === 'All' || p.category === selectedCategory;
         return matchesSearch && matchesCategory;
     });
