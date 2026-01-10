@@ -4,13 +4,13 @@ import { getFirestore } from "firebase/firestore";
 
 // TODO: Replace with your actual Firebase config keys
 const firebaseConfig = {
-    apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId: import.meta.env.VITE_FIREBASE_APP_ID,
-    measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
+    apiKey: "AIzaSyDxqeLH70dJScx8bLSJLOIH7PjbwWvVIFU",
+    authDomain: "billing-467fd.firebaseapp.com",
+    projectId: "billing-467fd",
+    storageBucket: "billing-467fd.firebasestorage.app",
+    messagingSenderId: "318820117739",
+    appId: "1:318820117739:web:11b846ca997df839f5a2ae",
+    measurementId: "G-ZYHF7FK0KS"
 };
 
 // Initialize Firebase

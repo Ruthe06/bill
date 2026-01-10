@@ -20,6 +20,10 @@ const ProtectedRoute = ({ allowedRoles }) => {
 
     if (allowedRoles && !allowedRoles.includes(user.role)) {
         const redirectPath = user.role === 'admin' ? '/admin/dashboard' : '/dashboard';
+        // Prevent infinite loop if already at target
+        if (location.includes(redirectPath)) {
+            return <Outlet />;
+        }
         return <Navigate to={redirectPath} replace />;
     }
 

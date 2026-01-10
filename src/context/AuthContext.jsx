@@ -32,7 +32,11 @@ export const AuthProvider = ({ children }) => {
                         });
                     } else {
                         // Fallback if profile missing (shouldn't happen in normal flow)
-                        setUser({ uid: firebaseUser.uid, email: firebaseUser.email });
+                        setUser({
+                            uid: firebaseUser.uid,
+                            email: firebaseUser.email,
+                            role: 'business_owner' // Default role to prevent routing crashes
+                        });
                     }
                 } catch (error) {
                     console.error("Error fetching user profile:", error);
