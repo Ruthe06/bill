@@ -23,6 +23,7 @@
     padding: var(--spacing-xs) var(--spacing-md);
     border-radius: var(--radius-md);
     transition: color 0.2s, background-color 0.2s;
+    position: relative;
 }
 
 .nav-item.active {

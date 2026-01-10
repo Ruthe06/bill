@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { ShoppingCart, Package, FileBarChart, Bell } from 'lucide-react';
-import { db } from '../services/db';
+import { ShoppingCart, Package, FileBarChart, Bell, Settings } from 'lucide-react';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../services/firebase';
 import NotificationCenter from './NotificationCenter';
 import './Navigation.css';
 
@@ -12,13 +13,18 @@ const Navigation = () => {
 
     useEffect(() => {
         const checkStock = async () => {
-            const allProducts = await db.products.toArray();
-            const low = allProducts.some(p => p.stock <= (p.lowStockThreshold || 5));
-            setHasLowStock(low);
+            try {
+                const querySnapshot = await getDocs(collection(db, 'products'));
+                const allProducts = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                const low = allProducts.some(p => p.stock <= (p.lowStockThreshold || 5));
+                setHasLowStock(low);
+            } catch (e) {
+                console.error("Nav check failed:", e);
+            }
         };
         checkStock();
-        // Re-check periodically or on interval
-        const interval = setInterval(checkStock, 30000);
+        // Re-check periodically
+        const interval = setInterval(checkStock, 10000); // 10 seconds for better responsiveness
         return () => clearInterval(interval);
     }, []);
 
@@ -59,6 +65,13 @@ const Navigation = () => {
                     <FileBarChart size={24} />
                     <span>Reports</span>
                 </NavLink>
+
+                {user.role === 'business_owner' && (
+                    <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                        <Settings size={24} />
+                        <span>Settings</span>
+                    </NavLink>
+                )}
             </nav>
             <NotificationCenter isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
         </>

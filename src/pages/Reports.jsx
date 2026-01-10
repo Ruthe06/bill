@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Download, TrendingUp, Calendar, FileText } from 'lucide-react';
-import { db } from '../services/db';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../services/firebase';
 import { exportSalesExcel } from '../services/excel';
 
 const Reports = () => {
@@ -11,7 +12,8 @@ const Reports = () => {
     useEffect(() => {
         const loadData = async () => {
             try {
-                const allBills = await db.bills.toArray();
+                const querySnapshot = await getDocs(collection(db, 'bills'));
+                const allBills = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                 // Sort by date desc
                 allBills.sort((a, b) => new Date(b.date) - new Date(a.date));
                 setBills(allBills);

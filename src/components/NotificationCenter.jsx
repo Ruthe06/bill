@@ -1,52 +1,54 @@
 import React, { useState, useEffect } from 'react';
-import { db } from '../services/db';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../services/firebase';
 import { Bell, AlertTriangle, ChevronRight, X } from 'lucide-react';
 
 const NotificationCenter = ({ isOpen, onClose }) => {
-    const [lowStockItems, setLowStockItems] = useState([]);
+  const [lowStockItems, setLowStockItems] = useState([]);
 
-    useEffect(() => {
-        const checkStock = async () => {
-            const allProducts = await db.products.toArray();
-            const low = allProducts.filter(p => p.stock <= (p.lowStockThreshold || 5));
-            setLowStockItems(low);
-        };
-        if (isOpen) checkStock();
-    }, [isOpen]);
+  useEffect(() => {
+    const checkStock = async () => {
+      const querySnapshot = await getDocs(collection(db, 'products'));
+      const allProducts = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const low = allProducts.filter(p => p.stock <= (p.lowStockThreshold || 5));
+      setLowStockItems(low);
+    };
+    if (isOpen) checkStock();
+  }, [isOpen]);
 
-    if (!isOpen) return null;
+  if (!isOpen) return null;
 
-    return (
-        <div className="notif-overlay" onClick={onClose}>
-            <div className="notif-panel animate-fade-in" onClick={e => e.stopPropagation()}>
-                <div className="notif-header">
-                    <h3>Notifications</h3>
-                    <button onClick={onClose} className="btn-icon"><X size={18} /></button>
-                </div>
+  return (
+    <div className="notif-overlay" onClick={onClose}>
+      <div className="notif-panel animate-fade-in" onClick={e => e.stopPropagation()}>
+        <div className="notif-header">
+          <h3>Notifications</h3>
+          <button onClick={onClose} className="btn-icon"><X size={18} /></button>
+        </div>
 
-                <div className="notif-content">
-                    {lowStockItems.length === 0 ? (
-                        <div className="empty-notif">
-                            <Bell size={32} />
-                            <p>No new notifications</p>
-                        </div>
-                    ) : (
-                        lowStockItems.map(item => (
-                            <div key={item.id} className="notif-item">
-                                <div className="notif-icon-box warn">
-                                    <AlertTriangle size={18} />
-                                </div>
-                                <div className="notif-info">
-                                    <p><strong>Low Stock Alert:</strong> {item.name}</p>
-                                    <span>Current stock: {item.stock} (Threshold: {item.lowStockThreshold || 5})</span>
-                                </div>
-                                <ChevronRight size={16} color="#ccc" />
-                            </div>
-                        ))
-                    )}
-                </div>
+        <div className="notif-content">
+          {lowStockItems.length === 0 ? (
+            <div className="empty-notif">
+              <Bell size={32} />
+              <p>No new notifications</p>
             </div>
-            <style>{`
+          ) : (
+            lowStockItems.map(item => (
+              <div key={item.id} className="notif-item">
+                <div className="notif-icon-box warn">
+                  <AlertTriangle size={18} />
+                </div>
+                <div className="notif-info">
+                  <p><strong>Low Stock Alert:</strong> {item.name}</p>
+                  <span>Current stock: {item.stock} (Threshold: {item.lowStockThreshold || 5})</span>
+                </div>
+                <ChevronRight size={16} color="#ccc" />
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+      <style>{`
         .notif-overlay {
           position: fixed;
           top: 0; left: 0; right: 0; bottom: 0;
@@ -102,8 +104,8 @@ const NotificationCenter = ({ isOpen, onClose }) => {
           color: var(--text-secondary);
         }
       `}</style>
-        </div>
-    );
+    </div>
+  );
 };
 
 export default NotificationCenter;

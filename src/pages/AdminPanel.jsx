@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { db } from '../services/db';
-import './AdminPanel.css'; // I'll create this
+import { collection, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { db } from '../services/firebase';
+import './AdminPanel.css';
 
 const AdminPanel = () => {
     const [users, setUsers] = useState([]);
@@ -9,7 +10,6 @@ const AdminPanel = () => {
     const [editForm, setEditForm] = useState({
         ownerName: '',
         upiId: '',
-        username: ''
     });
 
     useEffect(() => {
@@ -18,45 +18,46 @@ const AdminPanel = () => {
 
     const loadUsers = async () => {
         setLoading(true);
-        const allUsers = await db.business_users.toArray();
-        setUsers(allUsers);
+        try {
+            const querySnapshot = await getDocs(collection(db, 'users'));
+            const allUsers = querySnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+            // Filter only business owners
+            setUsers(allUsers.filter(u => u.role === 'business_owner'));
+        } catch (e) {
+            console.error(e);
+        }
         setLoading(false);
     };
 
     const handleToggleStatus = async (user) => {
-        const newStatus = user.status === 'active' ? 'disabled' : 'active';
-        await db.business_users.update(user.id, { status: newStatus });
+        const newStatus = user.status === 'disabled' ? 'active' : 'disabled';
+        await updateDoc(doc(db, 'users', user.id), { status: newStatus });
         loadUsers();
     };
 
     const handleDeleteUser = async (id) => {
         if (window.confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
-            await db.business_users.delete(id);
+            await deleteDoc(doc(db, 'users', id));
             loadUsers();
         }
     };
 
     const handleResetPassword = async (user) => {
-        const newPassword = window.prompt(`Enter new password for ${user.username}:`);
-        if (newPassword) {
-            await db.business_users.update(user.id, { password: newPassword });
-            alert('Password updated successfully!');
-        }
+        alert("Password reset must be done via the Login page 'Forgot Password' flow in Firebase.");
     };
 
     const startEdit = (user) => {
         setEditingUser(user);
         setEditForm({
             ownerName: user.ownerName,
-            upiId: user.upiId,
-            username: user.username
+            upiId: user.upiId
         });
     };
 
     const handleUpdateUser = async (e) => {
         e.preventDefault();
         try {
-            await db.business_users.update(editingUser.id, editForm);
+            await updateDoc(doc(db, 'users', editingUser.id), editForm);
             setEditingUser(null);
             loadUsers();
             alert('User updated successfully!');

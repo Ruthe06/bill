@@ -1,5 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { db } from '../services/db';
+import {
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    signOut,
+    onAuthStateChanged
+} from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../services/firebase';
 
 const AuthContext = createContext();
 
@@ -10,83 +17,72 @@ export const AuthProvider = ({ children }) => {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const initAuth = async () => {
-            // Check if user is logged in (session storage for demo)
-            const savedUser = sessionStorage.getItem('currentUser');
-            if (savedUser) {
-                setUser(JSON.parse(savedUser));
-            }
+        const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+            if (firebaseUser) {
+                try {
+                    // Fetch additional user profile from Firestore
+                    const userDocRef = doc(db, "users", firebaseUser.uid);
+                    const userDoc = await getDoc(userDocRef);
 
-            // Seed default admin if not exists
-            const adminCount = await db.admin.count();
-            if (adminCount === 0) {
-                await db.admin.add({
-                    username: 'admin',
-                    password: 'admin123' // In a real app, this would be hashed
-                });
+                    if (userDoc.exists()) {
+                        setUser({
+                            uid: firebaseUser.uid,
+                            email: firebaseUser.email,
+                            ...userDoc.data()
+                        });
+                    } else {
+                        // Fallback if profile missing (shouldn't happen in normal flow)
+                        setUser({ uid: firebaseUser.uid, email: firebaseUser.email });
+                    }
+                } catch (error) {
+                    console.error("Error fetching user profile:", error);
+                }
+            } else {
+                setUser(null);
             }
             setLoading(false);
-        };
-
-        initAuth();
-    }, []);
-
-    const login = async (username, password, requiredRole) => {
-        // Check Admin table if required role is admin
-        if (requiredRole === 'admin') {
-            const foundAdmin = await db.admin.where({ username, password }).first();
-            if (foundAdmin) {
-                const userSession = { id: foundAdmin.id, username: foundAdmin.username, role: 'admin' };
-                setUser(userSession);
-                sessionStorage.setItem('currentUser', JSON.stringify(userSession));
-                return { success: true, role: 'admin' };
-            }
-            throw new Error('Invalid admin credentials');
-        }
-
-        // Check Business Users table
-        const foundUser = await db.business_users.where({ username, password }).first();
-        if (foundUser) {
-            if (foundUser.status === 'disabled') {
-                throw new Error('This account has been disabled.');
-            }
-            if (requiredRole === 'business_owner') {
-                const userSession = {
-                    id: foundUser.id,
-                    username: foundUser.username,
-                    ownerName: foundUser.ownerName,
-                    upiId: foundUser.upiId,
-                    role: 'business_owner'
-                };
-                setUser(userSession);
-                sessionStorage.setItem('currentUser', JSON.stringify(userSession));
-                return { success: true, role: 'business_owner' };
-            }
-        }
-
-        throw new Error('Invalid username or password');
-    };
-
-    const signup = async (ownerData) => {
-        // Check if username exists in both tables
-        const adminExists = await db.admin.where({ username: ownerData.username }).first();
-        const userExists = await db.business_users.where({ username: ownerData.username }).first();
-
-        if (adminExists || userExists) {
-            throw new Error('Username already exists');
-        }
-
-        const id = await db.business_users.add({
-            ...ownerData,
-            status: 'active'
         });
 
-        return { success: true, id };
+        return unsubscribe;
+    }, []);
+
+    const login = async (email, password) => {
+        try {
+            await signInWithEmailAndPassword(auth, email, password);
+            return { success: true };
+        } catch (error) {
+            throw new Error(error.message);
+        }
     };
 
-    const logout = () => {
-        setUser(null);
-        sessionStorage.removeItem('currentUser');
+    const signup = async (userData) => {
+        try {
+            // Create Auth User
+            const userCredential = await createUserWithEmailAndPassword(auth, userData.email, userData.password);
+            const { uid } = userCredential.user;
+
+            // Create Firestore Profile
+            await setDoc(doc(db, "users", uid), {
+                ownerName: userData.ownerName,
+                upiId: userData.upiId,
+                role: 'business_owner',
+                createdAt: new Date().toISOString()
+            });
+
+            return { success: true, uid };
+        } catch (error) {
+            throw new Error(error.message);
+        }
+    };
+
+    const logout = async () => {
+        try {
+            await signOut(auth);
+            setUser(null);
+            sessionStorage.clear(); // Clear any old junk
+        } catch (error) {
+            console.error("Logout failed:", error);
+        }
     };
 
     const value = {

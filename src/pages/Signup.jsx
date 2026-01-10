@@ -7,7 +7,7 @@ const Signup = () => {
     const [formData, setFormData] = useState({
         ownerName: '',
         upiId: '',
-        username: '',
+        email: '',
         password: '',
         confirmPassword: ''
     });
@@ -78,12 +78,13 @@ const Signup = () => {
                     </div>
 
                     <div className="form-group">
-                        <label htmlFor="username">Username</label>
+                        <label htmlFor="email">Email Address</label>
                         <input
-                            type="text"
-                            id="username"
-                            value={formData.username}
+                            type="email"
+                            id="email"
+                            value={formData.email}
                             onChange={handleChange}
+                            placeholder="your@email.com"
                             required
                         />
                     </div>

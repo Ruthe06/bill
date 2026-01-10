@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Search, ShoppingCart, Minus, Plus, Trash2, X, CheckCircle } from 'lucide-react';
-import { db } from '../services/db';
+import { collection, getDocs, addDoc, doc, updateDoc, runTransaction } from 'firebase/firestore';
+import { db } from '../services/firebase';
 import { QRCodeCanvas } from 'qrcode.react';
+import { useAuth } from '../context/AuthContext';
 
 const Billing = () => {
     const [products, setProducts] = useState([]);
@@ -15,7 +17,11 @@ const Billing = () => {
 
     useEffect(() => {
         const loadProducts = async () => {
-            const items = await db.products.toArray();
+            const querySnapshot = await getDocs(collection(db, 'products'));
+            const items = querySnapshot.docs.map(doc => ({
+                id: doc.id,
+                ...doc.data()
+            }));
             setProducts(items);
         };
         loadProducts();
@@ -85,23 +91,22 @@ const Billing = () => {
             if (paymentMethod === 'qr') {
                 setPaymentStep('qr');
             } else {
-                // Direct to confirm for cash
                 setPaymentStep('confirm_cash');
             }
 
             const bill = {
-                date: new Date(),
+                date: new Date().toISOString(),
                 totalAmount,
                 items: cartItems.map(({ id, name, price, qty }) => ({ id, name, price, qty })),
                 paymentStatus: paymentMethod === 'cash' ? 'paid' : 'pending',
                 paymentMethod
             };
 
-            const id = await db.bills.add(bill);
-            setCurrentBillId(id);
+            const docRef = await addDoc(collection(db, 'bills'), bill);
+            setCurrentBillId(docRef.id);
 
             if (paymentMethod === 'cash') {
-                confirmPayment(id);
+                confirmPayment(docRef.id);
             }
         } catch (err) {
             console.error(err);
@@ -111,14 +116,24 @@ const Billing = () => {
     const confirmPayment = async (billIdOverride) => {
         const billId = billIdOverride || currentBillId;
         try {
-            await db.transaction('rw', db.products, db.bills, async () => {
+            await runTransaction(db, async (transaction) => {
+                // 1. Check and Update Stock
                 for (const item of cartItems) {
-                    const product = await db.products.get(item.id);
-                    if (product) {
-                        await db.products.update(item.id, { stock: product.stock - item.qty });
+                    const productRef = doc(db, 'products', item.id);
+                    const productDoc = await transaction.get(productRef);
+                    if (!productDoc.exists()) {
+                        throw "Product " + item.name + " does not exist!";
                     }
+                    const newStock = productDoc.data().stock - item.qty;
+                    if (newStock < 0) {
+                        throw "Not enough stock for " + item.name;
+                    }
+                    transaction.update(productRef, { stock: newStock });
                 }
-                await db.bills.update(billId, { paymentStatus: 'paid' });
+
+                // 2. Update Bill Status
+                const billRef = doc(db, 'bills', billId);
+                transaction.update(billRef, { paymentStatus: 'paid' });
             });
 
             setPaymentStep('success');
@@ -127,9 +142,11 @@ const Billing = () => {
                 setIsCheckoutOpen(false);
             }, 2000);
         } catch (err) {
-            alert("Transaction failed: " + err.message);
+            alert("Transaction failed: " + err);
         }
     };
+
+    const { user } = useAuth();
 
     const filteredProducts = products.filter(p => {
         const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase());
@@ -270,14 +287,44 @@ const Billing = () => {
 
                         {paymentStep === 'qr' && (
                             <div className="qr-step">
-                                <p className="qr-text">Scan to pay using any UPI app</p>
-                                <div className="qr-box">
-                                    <QRCodeCanvas value={`upi://pay?pa=${import.meta.env.VITE_UPI_ID}&pn=${import.meta.env.VITE_UPI_NAME}&am=${totalAmount}&cu=INR`} size={200} />
-                                </div>
-                                <p className="amount-text">₹{totalAmount.toFixed(2)}</p>
-                                <button className="btn btn-primary full-width" onClick={() => confirmPayment()}>
-                                    Confirm Payment Received
-                                </button>
+                                {!user.upiId ? (
+                                    <div className="text-center p-4">
+                                        <p style={{ color: 'var(--error)', marginBottom: '1rem' }}>UPI ID not configured!</p>
+                                        <p style={{ fontSize: '0.9rem', marginBottom: '1.5rem', color: 'var(--text-secondary)' }}>
+                                            Please go to Settings and add your UPI ID to accept QR payments.
+                                        </p>
+                                        <button
+                                            className="btn btn-secondary full-width"
+                                            onClick={() => window.location.hash = '#/settings'}
+                                        >
+                                            Go to Settings
+                                        </button>
+                                        <button
+                                            className="btn btn-ghost full-width"
+                                            style={{ marginTop: '0.5rem' }}
+                                            onClick={() => setPaymentStep('review')}
+                                        >
+                                            Back
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <p className="qr-text">Scan to pay using any UPI app</p>
+                                        <div className="qr-box">
+                                            <QRCodeCanvas
+                                                value={`upi://pay?pa=${user.upiId}&pn=${user.ownerName || 'Merchant'}&am=${totalAmount}&cu=INR`}
+                                                size={200}
+                                            />
+                                        </div>
+                                        <p className="amount-text">₹{totalAmount.toFixed(2)}</p>
+                                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+                                            Paying to: {user.ownerName || 'Merchant'} ({user.upiId})
+                                        </div>
+                                        <button className="btn btn-primary full-width" onClick={() => confirmPayment()}>
+                                            Confirm Payment Received
+                                        </button>
+                                    </>
+                                )}
                             </div>
                         )}
 

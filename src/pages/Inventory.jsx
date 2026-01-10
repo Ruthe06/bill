@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Search, FileSpreadsheet, Trash2, Edit2 } from 'lucide-react';
-import { db } from '../services/db';
+import { collection, getDocs, addDoc, updateDoc, doc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { db } from '../services/firebase';
 import { parseProductsExcel } from '../services/excel';
 import ProductModal from '../components/ProductModal';
 
@@ -14,8 +15,12 @@ const Inventory = () => {
     const fetchProducts = async () => {
         setIsLoading(true);
         try {
-            const allProducts = await db.products.toArray();
-            setProducts(allProducts.reverse()); // Show newest first
+            const querySnapshot = await getDocs(collection(db, 'products'));
+            const items = querySnapshot.docs.map(doc => ({
+                id: doc.id,
+                ...doc.data()
+            }));
+            setProducts(items); // Firestore usually returns random order, we might want to sort by something
         } catch (error) {
             console.error("Failed to fetch products", error);
         } finally {
@@ -30,9 +35,12 @@ const Inventory = () => {
     const handleSaveProduct = async (productData) => {
         try {
             if (productData.id) {
-                await db.products.put(productData);
+                // Update existing
+                const { id, ...data } = productData;
+                await updateDoc(doc(db, 'products', id), data);
             } else {
-                await db.products.add(productData);
+                // Create new
+                await addDoc(collection(db, 'products'), productData);
             }
             setIsModalOpen(false);
             setEditingProduct(null);
@@ -45,7 +53,7 @@ const Inventory = () => {
 
     const handleDelete = async (id) => {
         if (window.confirm("Are you sure you want to delete this product?")) {
-            await db.products.delete(id);
+            await deleteDoc(doc(db, 'products', id));
             fetchProducts();
         }
     };
@@ -62,20 +70,25 @@ const Inventory = () => {
         try {
             const data = await parseProductsExcel(file);
             if (data && data.length > 0) {
-                // Simple mapping assuming excel headers match or are close
-                // We might need more robust validation here
-                const productsToAdd = data.map(item => ({
-                    name: item.name || item.product || 'Unknown',
-                    batch: item.batch || '',
-                    expiry: item.expiry || '',
-                    price: Number(item.price) || 0,
-                    stock: Number(item.stock) || 0,
-                    category: item.category || 'General',
-                    lowStockThreshold: Number(item.threshold) || Number(item.lowstockthreshold) || 5
-                }));
+                const batch = writeBatch(db);
 
-                await db.products.bulkPut(productsToAdd);
-                alert(`Successfully imported ${productsToAdd.length} products!`);
+                let count = 0;
+                data.forEach(item => {
+                    const productRef = doc(collection(db, 'products'));
+                    batch.set(productRef, {
+                        name: item.name || item.product || 'Unknown',
+                        batch: item.batch || '',
+                        expiry: item.expiry || '',
+                        price: Number(item.price) || 0,
+                        stock: Number(item.stock) || 0,
+                        category: item.category || 'General',
+                        lowStockThreshold: Number(item.threshold) || Number(item.lowstockthreshold) || 5
+                    });
+                    count++;
+                });
+
+                await batch.commit();
+                alert(`Successfully imported ${count} products!`);
                 fetchProducts();
             } else {
                 alert("No valid data found in Excel file.");
