@@ -92,7 +92,7 @@ const AdminPanel = () => {
                             <thead>
                                 <tr>
                                     <th>Owner Name</th>
-                                    <th>Username</th>
+                                    <th>Email</th>
                                     <th>UPI ID</th>
                                     <th>Status</th>
                                     <th>Actions</th>
@@ -102,7 +102,7 @@ const AdminPanel = () => {
                                 {users.map(user => (
                                     <tr key={user.id}>
                                         <td>{user.ownerName}</td>
-                                        <td>{user.username}</td>
+                                        <td>{user.email}</td>
                                         <td>{user.upiId}</td>
                                         <td>
                                             <span className={`status-badge ${user.status}`}>
@@ -148,15 +148,6 @@ const AdminPanel = () => {
                                     type="text"
                                     value={editForm.upiId}
                                     onChange={e => setEditForm({ ...editForm, upiId: e.target.value })}
-                                    required
-                                />
-                            </div>
-                            <div className="form-group">
-                                <label>Username</label>
-                                <input
-                                    type="text"
-                                    value={editForm.username}
-                                    onChange={e => setEditForm({ ...editForm, username: e.target.value })}
                                     required
                                 />
                             </div>

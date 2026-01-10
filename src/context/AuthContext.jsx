@@ -65,12 +65,42 @@ export const AuthProvider = ({ children }) => {
             await setDoc(doc(db, "users", uid), {
                 ownerName: userData.ownerName,
                 upiId: userData.upiId,
+                email: userData.email, // Save email for Admin Panel visibility
                 role: 'business_owner',
                 createdAt: new Date().toISOString()
             });
 
             return { success: true, uid };
         } catch (error) {
+            throw new Error(error.message);
+        }
+    };
+
+    // TEMPORARY: Helper to seed admin user since we don't have a backend script
+    const seedAdmin = async () => {
+        const email = "admin@bii.com";
+        const password = "admin123";
+        try {
+            // Try to login first
+            await signInWithEmailAndPassword(auth, email, password);
+            console.log("Admin already exists.");
+            return { success: true, message: "Admin already exists." };
+        } catch (error) {
+            if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
+                try {
+                    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                    const { uid } = userCredential.user;
+                    await setDoc(doc(db, "users", uid), {
+                        username: 'admin',
+                        email: email,
+                        role: 'admin',
+                        createdAt: new Date().toISOString()
+                    });
+                    return { success: true, message: "Admin created successfully." };
+                } catch (createError) {
+                    throw new Error(createError.message);
+                }
+            }
             throw new Error(error.message);
         }
     };
@@ -90,6 +120,7 @@ export const AuthProvider = ({ children }) => {
         loading,
         login,
         signup,
+        seedAdmin, // Exported for manual invocation
         logout
     };
 

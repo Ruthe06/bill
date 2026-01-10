@@ -8,7 +8,7 @@ const Login = () => {
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
-    const { login } = useAuth();
+    const { login, seedAdmin } = useAuth();
     const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
@@ -64,6 +64,19 @@ const Login = () => {
 
                 <div className="auth-footer">
                     Don't have an account? <Link to="/signup">Sign up as Business Owner</Link>
+                    <div style={{ marginTop: '1rem' }}>
+                        <button
+                            onClick={async () => {
+                                try {
+                                    const res = await seedAdmin();
+                                    alert(res.message);
+                                } catch (e) { alert(e.message); }
+                            }}
+                            style={{ background: 'none', border: 'none', color: '#ccc', cursor: 'pointer', fontSize: '0.8rem' }}
+                        >
+                            Seed Admin
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
